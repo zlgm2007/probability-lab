@@ -1,4 +1,4 @@
-/* 为 README 生成项目截图（输出到 docs/assets/screenshots/）
+/* 为 docs/user-guide.md 生成项目截图（输出到 docs/assets/screenshots/）
  * 运行：NODE_PATH=~/.npm/_npx/e41f203b7505f1fb/node_modules node scripts/capture_screenshots.cjs
  */
 const { chromium } = require('playwright');
