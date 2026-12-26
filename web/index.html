@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>福彩 · 双色球 | 概率实验室</title>
+  <meta name="description" content="概率实验室 · 福彩双色球板块：基于官方开奖数据的多模型选号、滚动回测、预算覆盖方案与加注概率模拟。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23c8102e'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='%23fff' font-family='serif'%3E%E5%8F%8C%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner has-switch">
+      <a class="brand" href="#" data-goto="overview" aria-label="返回总览">
+        <span class="brand-mark">双</span>
+        <span class="brand-text">
+          <strong>概率实验室</strong>
+          <small>WELFARE · SSQ</small>
+        </span>
+      </a>
+      <div class="game-switch" role="tablist" aria-label="彩种切换">
+        <a class="game-link active is-welfare" href="/" aria-current="page"><span class="gl-dot welfare"></span><span class="gl-full">福彩</span> · 双色球</a>
+        <a class="game-link" href="/dlt.html"><span class="gl-dot sport"></span><span class="gl-full">体彩</span> · 大乐透</a>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-status" id="dataStatus">数据加载中…</div>
+        <button class="refresh-btn" id="refreshBtn" type="button" title="立即检查中国福彩网是否有新开奖">
+          <span class="refresh-ico" aria-hidden="true">⟳</span><span id="refreshBtnText">检查更新</span>
+        </button>
+      </div>
+    </div>
+    <div class="topbar-nav-row">
+      <nav class="nav" id="mainNav" aria-label="主导航">
+        <button class="nav-btn active" data-tab="overview">总览</button>
+        <button class="nav-btn" data-tab="planner">智能选号</button>
+        <button class="nav-btn" data-tab="curve">加注模拟</button>
+        <button class="nav-btn" data-tab="trends">走势分析</button>
+        <button class="nav-btn" data-tab="backtest">算法回测</button>
+        <button class="nav-btn" data-tab="archive">预测留档</button>
+        <button class="nav-btn" data-tab="rules">规则玩法</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- ============================ 总览 ============================ -->
+    <section class="tab-panel active" id="tab-overview">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow light" id="heroNext">下一期 · 第 2026147 期</div>
+          <h1>把运气拆开看：<br><em>概率、模型</em>与覆盖。</h1>
+          <p class="hero-desc">
+            基于中国福彩网 <strong>2013 年至今</strong> 全部开奖数据，用 9 种模型逐期滚动回测，
+            把“选号”“加注”“中奖概率”拆成可以验证的数字。先看概率，再谈方案。
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" data-goto="planner">生成我的投注方案 <span>→</span></button>
+            <button class="btn btn-ghost-light" data-goto="backtest">回测结论：模型有用吗？</button>
+          </div>
+          <div class="hero-chips" id="heroChips"></div>
+        </div>
+        <div class="hero-draw">
+          <div class="hero-draw-head">
+            <span class="tag-dark">上期开奖</span>
+            <span id="heroLatestMeta">—</span>
+          </div>
+          <div class="balls balls-lg" id="heroLatestBalls"></div>
+          <div class="hero-draw-grid" id="heroLatestStats"></div>
+        </div>
+        <div class="hero-glow"></div>
+      </div>
+
+      <div class="kpi-grid" id="overviewKpis"></div>
+
+      <div class="grid-2-wide">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">FREQUENCY</div>
+              <h2>号码出现率：全历史 vs 近 100 期</h2>
+              <p class="card-sub">纵轴为“该号码在当期开奖中出现的比例”，虚线为理论期望值（红球 18.18%，蓝球 6.25%）。</p>
+            </div>
+            <div class="seg" id="freqSwitch">
+              <button class="seg-btn active" data-freq="red">红球</button>
+              <button class="seg-btn" data-freq="blue">蓝球</button>
+            </div>
+          </div>
+          <div class="chart" id="chartFreqOverview" style="height:340px"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">OMISSION</div>
+              <h2>当前遗漏 TOP</h2>
+              <p class="card-sub">距离上次出现已间隔多少期。遗漏大不代表“该出”，每期仍是独立随机。</p>
+            </div>
+          </div>
+          <div id="omissionList" class="omission-list"></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">LATEST PRIZES</div>
+              <h2>上期奖级明细</h2>
+              <p class="card-sub" id="latestPrizeSub">—</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="latestPrizeTable">
+              <thead><tr><th>奖级</th><th>中奖条件</th><th class="num">中奖注数</th><th class="num">单注奖金</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">RECENT DRAWS</div>
+              <h2>近期开奖</h2>
+              <p class="card-sub">红球升序排列，蓝球单独标注。</p>
+            </div>
+            <button class="btn btn-text" data-goto="trends">看走势 →</button>
+          </div>
+          <div id="recentList" class="recent-list"></div>
+        </article>
+      </div>
+
+      <article class="callout callout-honest">
+        <div class="callout-icon">!</div>
+        <div>
+          <strong>先说结论，避免误会：</strong>
+          双色球每期开奖相互独立，任何历史统计模型都无法提高单注号码的命中概率。真正能提高“中奖面”的，是
+          <b>购买更多互不相同的注数</b>（例如 16 注 / 32 元覆盖全部 16 个蓝球，必中至少 5 元），但成本同步上升；
+          按历史均值估算，每投入 100 元的期望返还约 <span id="calloutReturn">54</span> 元，长期期望仍为负。本工具把所有计算过程摊开给你看。
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================ 智能选号 ============================ -->
+    <section class="tab-panel" id="tab-planner">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">PLANNER</div>
+          <h2 class="section-title">智能选号 · 按预算生成覆盖方案</h2>
+          <p class="section-desc">选择模型 → 输入预算（2 元 / 注）→ 生成互不相同的均衡覆盖组合。每次点击「生成投注方案」或「换一组号码」都会按当前所选算法重新生成一组新号码（页面显示本次组号与所用算法）。点击「全部投注」则一次用全部 9 个模型各生成一组方案并自动保存留档。</p>
+        </div>
+      </div>
+
+      <div class="card model-card">
+        <div class="card-head">
+          <div>
+            <h3>① 选择选号模型</h3>
+            <p class="card-sub">点击模型卡片切换；默认「自适应 Hedge 集成」会按滚动表现动态加权 7 个策略模型。</p>
+          </div>
+          <span class="pill pill-muted" id="modelSelectedTag">—</span>
+        </div>
+        <div class="model-grid" id="modelGrid"></div>
+      </div>
+
+      <div class="card control-card">
+        <div class="control-row">
+          <div class="control-block">
+            <label class="control-label" for="budgetInput">② 预算（元）</label>
+            <div class="budget-row">
+              <div class="input-affix">
+                <span>¥</span>
+                <input id="budgetInput" type="number" inputmode="numeric" min="2" max="2000" step="2" value="100" aria-label="预算金额">
+              </div>
+              <div class="chips" id="budgetChips">
+                <button class="chip" data-budget="10">10</button>
+                <button class="chip" data-budget="20">20</button>
+                <button class="chip" data-budget="50">50</button>
+                <button class="chip active" data-budget="100">100</button>
+                <button class="chip" data-budget="200">200</button>
+                <button class="chip" data-budget="500">500</button>
+                <button class="chip" data-budget="1000">1000</button>
+              </div>
+            </div>
+            <div class="control-hint" id="budgetHint">100 元 = 50 注 × ¥2；单注 2 元，预算须为 2 的倍数，演示上限 2000 元。</div>
+          </div>
+          <div class="control-block control-actions">
+            <label class="switch">
+              <input type="checkbox" id="plannerSpecial">
+              <span class="switch-track"></span>
+              <span class="switch-text">按特别规定演算<small>奖池 ≥ 15 亿元时增设福运奖</small></span>
+            </label>
+            <button class="btn btn-primary btn-lg" id="generateBtn">生成投注方案 <span>→</span></button>
+            <button class="btn btn-gold btn-lg" id="generateAllBtn" title="按当前预算与「特别规定」设置，用全部 9 个模型各生成一组方案，并自动逐条保存到预测留档">全部投注 <span>→</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="planError" class="error-banner" hidden></div>
+      <div id="batchResult" class="batch-result" hidden></div>
+      <div id="planResult" class="plan-result">
+        <div class="card empty-state">
+          <div class="spinner"></div>
+          <p>正在准备模型与投注单…</p>
+        </div>
+      </div>
+
+      <div class="card history-card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">TRACK RECORD</div>
+            <h3>最近预测留档</h3>
+            <p class="card-sub">在「智能选号」生成方案并点击「保存本期预测」后，投注单会记录到这里；点击任意记录可查看全部预测明细，也可筛选与导出 CSV。</p>
+          </div>
+          <div class="card-head-actions">
+            <button class="btn btn-text" data-goto="archive">查看全部 / 导出 CSV →</button>
+            <button class="btn btn-text" id="refreshPredictions">刷新记录</button>
+          </div>
+        </div>
+        <div id="predictionList" class="prediction-list"></div>
+      </div>
+    </section>
+
+    <!-- ============================ 加注模拟 ============================ -->
+    <section class="tab-panel" id="tab-curve">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">STAKE LAB</div>
+          <h2 class="section-title">加注模拟：钱花得更多，赢面怎么变？</h2>
+          <p class="section-desc">按所选模型构造互不相同的组合，从 2 元到 2000 元逐档模拟：中奖面、盈利概率和期望亏损如何随预算变化。</p>
+        </div>
+        <div class="section-controls">
+          <select id="curveModelSelect" class="select" aria-label="选择模型"></select>
+          <label class="switch switch-compact">
+            <input type="checkbox" id="curveSpecial">
+            <span class="switch-track"></span>
+            <span class="switch-text">特别规定</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-4" id="curveKpis"></div>
+
+      <div class="grid-2">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">PROBABILITY</div>
+              <h3>中奖面与盈利概率随预算的变化</h3>
+              <p class="card-sub">“至少中一奖”在 32 元（16 注覆盖全部蓝球）后达到 100%；“盈利概率”并非越高预算越高。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartCurveProb" style="height:330px"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">EXPECTED VALUE</div>
+              <h3>期望返还与期望亏损</h3>
+              <p class="card-sub">期望亏损 ≈ 投入 ×（1 − 返还率），几乎是一条从原点出发的直线。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartCurveMoney" style="height:330px"></div>
+        </article>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">KEY BUDGETS</div>
+            <h3>关键预算档位</h3>
+            <p class="card-sub">点击「按此预算选号」跳到智能选号并生成方案；中奖/盈利概率为 8,000 次蒙特卡洛模拟估算（存在小幅抽样误差）。</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="curveTable">
+            <thead>
+              <tr><th>预算</th><th class="num">注数</th><th class="num">至少中一奖</th><th class="num">盈利概率</th><th class="num">期望返还</th><th class="num">期望净收益</th><th>保底</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="insight-grid" id="curveInsights"></div>
+    </section>
+
+    <!-- ============================ 走势分析 ============================ -->
+    <section class="tab-panel" id="tab-trends">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">TRENDS</div>
+          <h2 class="section-title">走势分析：把随机过程看清楚</h2>
+          <p class="section-desc">频率、遗漏、和值、奇偶、大小、三区比——这些是选号模型使用的原料，也是判断“走势”是否真有用的证据。</p>
+        </div>
+        <div class="section-controls">
+          <div class="chips" id="trendWindowChips">
+            <button class="chip" data-window="30">30 期</button>
+            <button class="chip" data-window="50">50 期</button>
+            <button class="chip active" data-window="100">100 期</button>
+            <button class="chip" data-window="300">300 期</button>
+            <button class="chip" data-window="500">500 期</button>
+            <button class="chip" data-window="all">全历史</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-6" id="trendKpis"></div>
+
+      <div class="grid-2">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">FREQUENCY</div>
+              <h3>红球出现率 <span class="tag tag-red">33 选 6</span></h3>
+              <p class="card-sub">柱：窗口内出现率；虚线：理论值 18.18%。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartTrendRed" style="height:300px"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">FREQUENCY</div>
+              <h3>蓝球出现率 <span class="tag tag-blue">16 选 1</span></h3>
+              <p class="card-sub">柱：窗口内出现率；虚线：理论值 6.25%。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartTrendBlue" style="height:300px"></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">SUM TREND</div>
+              <h3>红球和值走势（近 100 期）</h3>
+              <p class="card-sub">6 个红球之和，理论均值 102，理论标准差约 22.4。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartTrendSum" style="height:300px"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">SUM DISTRIBUTION</div>
+              <h3>和值分布</h3>
+              <p class="card-sub">窗口内各和值区间的期数；理论均值 102，随机波动下呈钟形分布。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartTrendSumHist" style="height:300px"></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">SHAPE</div>
+              <h3>奇数个数与“大号”个数分布</h3>
+              <p class="card-sub">大号指 17~33；理论期望各为 3 个，峰值在 2~4 个之间。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartTrendOddBig" style="height:290px"></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">ZONES</div>
+              <h3>三区比 TOP 形态</h3>
+              <p class="card-sub">一区 01-11、二区 12-22、三区 23-33；最常见的均衡形态是 2:2:2。</p>
+            </div>
+          </div>
+          <div id="zonesList" class="zones-list"></div>
+          <div class="mini-note" id="trendShapeNote"></div>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">OMISSION MAP</div>
+            <h3>遗漏地图</h3>
+            <p class="card-sub" id="omissionMapSub">格子上半部分为号码，下方为“当前遗漏 / 窗口内最大遗漏”；颜色越深表示当前遗漏相对平均间隔越大。</p>
+          </div>
+        </div>
+        <div class="omission-map-wrap">
+          <div class="omission-map-title"><span class="dot dot-red"></span>红球 · 平均间隔 5.5 期</div>
+          <div id="omissionMapRed" class="omission-map"></div>
+          <div class="omission-map-title"><span class="dot dot-blue"></span>蓝球 · 平均间隔 16 期</div>
+          <div id="omissionMapBlue" class="omission-map"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- ============================ 算法回测 ============================ -->
+    <section class="tab-panel" id="tab-backtest">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">WALK-FORWARD BACKTEST</div>
+          <h2 class="section-title">算法回测：模型到底有没有用？</h2>
+          <p class="section-desc" id="btSectionDesc">严格滚动回测：每期只用该期之前的数据打分，先给出 Top6 红球 + Top1 蓝球，再揭示当期开奖并更新模型，杜绝“偷看未来”。</p>
+        </div>
+        <div>
+          <span class="control-label">每期投注方式</span>
+          <div class="chips" id="btModeChips">
+            <button class="chip active" data-bt-tickets="1">每期 1 注 · ¥2</button>
+            <button class="chip" data-bt-tickets="50">每期 50 注 · ¥100</button>
+            <button class="chip" data-bt-tickets="100">每期 100 注 · ¥200</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="btSummary"></div>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">MODEL SCORECARD</div>
+            <h3 id="btTableTitle">9 个模型的滚动成绩单</h3>
+            <p class="card-sub" id="btTableSub">样本量约 1,800 期：红球 Top6 平均命中数的标准误约 0.02，蓝球命中率的标准误约 0.57 个百分点；单期波动远大于模型差异。</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table table-compact" id="btTable">
+            <thead id="btTableHead">
+              <tr>
+                <th>模型</th>
+                <th class="num">红球 Top6 均中<small>随机 1.091</small></th>
+                <th class="num">红球 z</th>
+                <th class="num">蓝球命中率<small>随机 6.25%</small></th>
+                <th class="num">蓝球 z</th>
+                <th class="num">单注中奖率</th>
+                <th class="num">回测回报率</th>
+                <th class="num">红球对数损失<small>随机 10.228</small></th>
+                <th>统计判定</th>
+              </tr>
+            </thead>
+            <tbody id="btTableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-foot" id="btTableFoot"></div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">CUMULATIVE ROI</div>
+              <h3 id="btChart1Title">累计回报率：每期买 1 注（2 元）</h3>
+              <p class="card-sub" id="btChart1Sub">纵轴为累计（奖金 − 成本）/ 成本；长期都向 -100% 靠拢，差异主要来自个别四等奖。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartBtCum" style="height:340px"></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow" id="btChart2Eyebrow">ADAPTIVE WEIGHTS</div>
+              <h3 id="btChart2Title">自适应集成权重演化</h3>
+              <p class="card-sub" id="btChart2Sub">每期开奖后按对数似然优势重新加权：逻辑回归逐步吸收绝大多数权重，其余模型降到 1% 下限。</p>
+            </div>
+          </div>
+          <div class="chart" id="chartBtWeights" style="height:340px"></div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head"><div><div class="eyebrow">HOW TO READ</div><h3>指标怎么看</h3></div></div>
+          <div class="prose">
+            <p><b>红球 Top6 均中：</b>模型每期推荐 6 个红球，实际开奖 6 个红球中平均命中几个。随机基线 = 6 × 6 / 33 = <b>1.091</b>。</p>
+            <p><b>z 值：</b>(观测值 − 随机基线) ÷ 标准误。|z| &lt; 1.96 表示在 5% 水平下不显著；同时检验 18 项（9 模型 × 红/蓝）时，Bonferroni 校正阈值约为 |z| &gt; 2.77。</p>
+            <p><b>对数损失（log-loss）：</b>严格评分规则，越小越好。均匀随机红球 = 6·ln(33/6) ≈ <b>10.228</b>，蓝球 = ln 16 ≈ <b>2.773</b>；概率越自信却猜错，扣分越重。</p>
+            <p><b>回测回报率：</b>1,800 期内几乎不可能命中头奖/二等奖，回报只来自固定小奖，所以都落在 -60% ~ -80%；这不是“模型差”，而是彩票负期望的直接体现。</p>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><div class="eyebrow">METHODOLOGY</div><h3>回测协议</h3></div></div>
+          <div class="prose">
+            <p><b>预热：</b>前 300 期（2013001 ~ 2014146）只用于初始化模型统计量，不计入成绩。</p>
+            <p><b>评估：</b>从下一期开始，每期依次执行「读取历史 → 输出概率 → 取 Top6+Top1 → 核对开奖 → 更新全部模型」，无未来信息泄露。</p>
+            <p><b>多注模式（每期 50 / 100 注）：</b>每期用当期模型概率生成 N 注互不相同的均衡覆盖票（与「智能选号」同一组合算法，注数 ≥16 时覆盖全部 16 个蓝球），再按当期开奖逐注结算。中奖率会变成 100%，但成本同步放大 N 倍，期望亏损也放大 N 倍。</p>
+            <p><b>自适应集成：</b>7 个策略模型等权起步，每期按 <code>w ∝ w · exp(η · (logL − logL均匀))</code> 更新，η = 0.6，单模型下限 1%；均匀随机模型只作外部对照。</p>
+            <p><b>数据：</b>中国福彩网官方接口，2013001 ~ 最新一期，逐期限速抓取后入库 SQLite，原始响应留存在 <code>data/raw/</code>。</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================ 预测留档 ============================ -->
+    <section class="tab-panel" id="tab-archive">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">PREDICTION ARCHIVE</div>
+          <h2 class="section-title">预测留档与事后结算</h2>
+          <p class="section-desc">一行 = 一条保存的预测记录。在「智能选号」选择算法、生成投注方案后点击「保存本期预测」，该方案的全部投注单（10 / 50 / 100 注……）会作为一条记录写入 MySQL <code>prediction_log</code>；点击任意一行可查看这条记录的全部预测数据，也可按筛选导出 CSV 或删除记录。</p>
+        </div>
+      </div>
+
+      <div class="archive-filters card">
+        <div class="archive-filter-item archive-filter-issue">
+          <label for="archiveIssue">目标期号</label>
+          <input id="archiveIssue" class="archive-input" type="text" inputmode="numeric" placeholder="如 2026147" autocomplete="off">
+        </div>
+        <div class="archive-filter-item">
+          <label for="archiveModel">模型</label>
+          <select id="archiveModel" class="select" aria-label="按模型筛选"><option value="">全部模型</option></select>
+        </div>
+        <div class="archive-filter-item">
+          <label for="archiveState">结算状态</label>
+          <select id="archiveState" class="select" aria-label="按结算状态筛选">
+            <option value="">全部状态</option>
+            <option value="1">已结算</option>
+            <option value="0">待开奖</option>
+          </select>
+        </div>
+        <div class="archive-filter-item">
+          <label for="archiveSource">记录来源</label>
+          <select id="archiveSource" class="select" aria-label="按记录来源筛选">
+            <option value="">全部来源</option>
+            <option value="auto">全模型自动</option>
+            <option value="manual">手动方案</option>
+          </select>
+        </div>
+        <div class="archive-filter-actions">
+          <button class="btn btn-soft btn-sm" id="archiveRefresh">刷新</button>
+          <button class="btn btn-primary btn-sm" id="archiveExport">导出 CSV</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-4" id="archiveKpis"></div>
+
+      <article class="card">
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">ALL RECORDS</div>
+            <h3 id="archiveTableTitle">留档记录</h3>
+            <p class="card-sub" id="archiveTableSub">表格展示当前筛选条件下的全部记录；导出按钮会导出同样的筛选结果。</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table table-compact archive-table">
+            <thead>
+              <tr>
+                <th>目标期号</th>
+                <th>模型</th>
+                <th>来源</th>
+                <th class="num">预算 / 注数</th>
+                <th>预测选号<small>红 6 + 蓝 1</small></th>
+                <th>留档时间</th>
+                <th>状态</th>
+                <th>开奖结果</th>
+                <th class="num">中奖注</th>
+                <th>最高奖级</th>
+                <th class="num">奖金</th>
+                <th class="num">盈亏</th>
+                <th class="num">回报率</th>
+                <th>明细</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="archiveTableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-foot" id="archiveTableFoot"></div>
+      </article>
+    </section>
+
+    <!-- ============================ 规则玩法 ============================ -->
+    <section class="tab-panel" id="tab-rules">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">RULES &amp; PLAY</div>
+          <h2 class="section-title">规则与玩法：先把游戏规则弄清楚</h2>
+          <p class="section-desc" id="rulesMeta">规则原文抓取自中国福彩网。</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <div class="eyebrow">PRIZE TABLE</div>
+              <h3>奖级、中奖条件与概率</h3>
+            </div>
+            <div class="seg" id="prizeModeToggle">
+              <button class="seg-btn active" data-special="0">标准规则</button>
+              <button class="seg-btn" data-special="1">特别规定（含福运奖）</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table table-compact" id="rulesPrizeTable">
+              <thead><tr><th>奖级</th><th>中奖条件</th><th class="num">单注概率</th><th>单注奖金</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="mini-note" id="prizeModeNote"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><div><div class="eyebrow">BASICS</div><h3>基本规则速览</h3></div></div>
+          <div class="fact-grid">
+            <div class="fact"><span>号码范围</span><b>红球 01–33 选 6<br>蓝球 01–16 选 1</b></div>
+            <div class="fact"><span>单注金额</span><b>¥2 / 注</b></div>
+            <div class="fact"><span>开奖时间</span><b>每周二、四、日</b></div>
+            <div class="fact"><span>头奖概率</span><b>1 / 17,721,088</b></div>
+            <div class="fact"><span>任意奖概率</span><b>6.71%（标准）<br>11.66%（含福运奖）</b></div>
+            <div class="fact"><span>奖金计提</span><b>51% 奖金 · 13% 发行费<br>36% 公益金</b></div>
+            <div class="fact"><span>多倍投注</span><b>2–99 倍</b></div>
+            <div class="fact"><span>单张上限</span><b>¥20,000（10,000 注）</b></div>
+            <div class="fact"><span>兑奖期限</span><b>开奖之日起 60 天</b></div>
+            <div class="fact"><span>特别规定</span><b>奖池 ≥ 15 亿元触发<br>＜ 3 亿元停止</b></div>
+          </div>
+          <div class="mini-note">特别规定期间增设“福运奖”：投注号码中任意 3 个红球且蓝球不中，单注固定 ¥5；同时二等奖分配比例提高至浮动奖金的 80%。</div>
+        </article>
+      </div>
+
+      <div class="grid-2">
+        <article class="card calc-card">
+          <div class="card-head"><div><div class="eyebrow">CALCULATOR · 复式</div><h3>复式投注计算器</h3><p class="card-sub">红球选 7 个及以上，或蓝球选 2 个及以上，组合成多注单式票。</p></div></div>
+          <div class="calc-row">
+            <label>红球个数 <input type="number" id="fushiRed" min="6" max="20" step="1" value="8"></label>
+            <label>蓝球个数 <input type="number" id="fushiBlue" min="1" max="16" step="1" value="1"></label>
+          </div>
+          <div class="calc-result" id="fushiResult"></div>
+          <div class="calc-formula">注数 = C(红球个数, 6) × 蓝球个数；金额 = 注数 × ¥2。</div>
+        </article>
+
+        <article class="card calc-card">
+          <div class="card-head"><div><div class="eyebrow">CALCULATOR · 胆拖</div><h3>胆拖投注计算器</h3><p class="card-sub">胆码是每注必选的号码（1–5 个），拖码补足到 6 个红球；胆码 + 拖码至少 7 个。</p></div></div>
+          <div class="calc-row">
+            <label>胆码个数 <input type="number" id="dantuoDan" min="1" max="5" step="1" value="2"></label>
+            <label>拖码个数 <input type="number" id="dantuoTuo" min="5" max="32" step="1" value="8"></label>
+            <label>蓝球个数 <input type="number" id="dantuoBlue" min="1" max="16" step="1" value="1"></label>
+          </div>
+          <div class="calc-result" id="dantuoResult"></div>
+          <div class="calc-formula">注数 = C(拖码个数, 6 − 胆码个数) × 蓝球个数；金额 = 注数 × ¥2。</div>
+        </article>
+      </div>
+
+      <div class="play-grid">
+        <div class="play-card"><span class="play-no">01</span><h4>单式投注</h4><p>选 6 个红球 + 1 个蓝球，每注 2 元。可自选或机选。</p></div>
+        <div class="play-card"><span class="play-no">02</span><h4>复式投注</h4><p>红球 ≥ 7 个或蓝球 ≥ 2 个，系统自动组合为多注单式票；覆盖更广、成本更高。</p></div>
+        <div class="play-card"><span class="play-no">03</span><h4>胆拖投注</h4><p>1–5 个胆码每注必含，拖码轮换组合；适合作者对部分号码更有把握时使用。</p></div>
+        <div class="play-card"><span class="play-no">04</span><h4>多倍投注</h4><p>同一组号码可投 2–99 倍，中奖奖金按倍数计算，单张票面金额最高 20,000 元。</p></div>
+      </div>
+
+      <article class="card">
+        <details class="rules-details" id="rulesOriginalDetails">
+          <summary>
+            <div>
+              <div class="eyebrow">OFFICIAL TEXT</div>
+              <h3>官方规则原文（中国福彩网）</h3>
+            </div>
+            <span class="details-hint">展开阅读</span>
+          </summary>
+          <div class="rules-original" id="rulesOriginal"></div>
+        </details>
+      </article>
+
+      <article class="callout callout-warn">
+        <div class="callout-icon">18+</div>
+        <div><strong>理性购彩提醒：</strong>彩票是公益娱乐，不是投资。请量力而行，不要借贷购彩，不要试图“回本加注”。未满 18 周岁禁止购买彩票和兑奖。本工具仅作数据统计与概率科普，不构成任何投注建议，不承诺任何收益。</div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <strong>概率实验室 · 福彩双色球</strong>
+        <span>数据来源：中国福利彩票官方网站（cwl.gov.cn） · 规则原文更新于 2026-01-29</span>
+      </div>
+      <div class="footer-right">彩票有风险 · 理性购彩 · 量力而行</div>
+    </div>
+  </footer>
+
+  <!-- ============================ 预测明细弹窗 ============================ -->
+  <div class="modal-backdrop" id="archiveModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="archiveModalTitle">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <div class="eyebrow">PREDICTION DETAIL</div>
+          <h3 id="archiveModalTitle">预测明细</h3>
+          <p class="card-sub" id="archiveModalSub"></p>
+        </div>
+        <div class="modal-head-actions">
+          <button class="btn btn-text modal-del-btn" id="archiveModalDelete" disabled>删除记录</button>
+          <button class="btn btn-soft btn-sm" id="archiveModalExport" disabled>导出明细 CSV</button>
+          <button class="btn btn-text modal-close" id="archiveModalClose" aria-label="关闭明细">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="archiveModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ============================ 删除确认弹窗 ============================ -->
+  <div class="modal-backdrop confirm-backdrop" id="archiveDeleteModal" hidden>
+    <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="archiveDeleteTitle">
+      <div class="confirm-body">
+        <div class="eyebrow">DELETE RECORD</div>
+        <h3 id="archiveDeleteTitle">删除这条预测留档记录？</h3>
+        <p class="confirm-text" id="archiveDeleteMsg"></p>
+      </div>
+      <div class="confirm-actions">
+        <button class="btn btn-soft btn-sm" id="archiveDeleteCancel">取消</button>
+        <button class="btn btn-danger btn-sm" id="archiveDeleteConfirm">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/echarts.min.js"></script>
+  <script src="js/ssq/core.js"></script>
+  <script src="js/ssq/overview.js"></script>
+  <script src="js/ssq/planner.js"></script>
+  <script src="js/ssq/curve.js"></script>
+  <script src="js/ssq/trends.js"></script>
+  <script src="js/ssq/backtest.js"></script>
+  <script src="js/ssq/archive.js"></script>
+  <script src="js/ssq/rules.js"></script>
+  <script src="js/ssq/main.js"></script>
+</body>
+</html>
